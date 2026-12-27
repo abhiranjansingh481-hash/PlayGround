@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>TWISTER // Tornado Pursuit</title>
+  <style>
+    :root { --ink:#eef4d5; --lime:#d9ff43; --orange:#ff7438; --sky:#79aeb0; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#9cbabd; }
+    body { font-family:"Arial Narrow","Roboto Condensed",Impact,system-ui,sans-serif; color:var(--ink); }
+    canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+    .grain { position:fixed; inset:0; pointer-events:none; z-index:2; opacity:.13; mix-blend-mode:multiply;
+      background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E"); }
+    .hud { position:fixed; inset:0; z-index:5; pointer-events:none; padding:24px 28px; }
+    .top { display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { text-transform:uppercase; line-height:.82; filter:drop-shadow(0 2px 0 #26383a); }
+    .brand b { display:block; font-size:36px; letter-spacing:-2px; }
+    .brand span { display:block; color:var(--lime); font-size:10px; letter-spacing:5px; margin-left:3px; margin-top:8px; }
+    .score { text-align:right; text-transform:uppercase; }
+    .score small { display:block; color:#e8f0d0; font-size:10px; letter-spacing:3px; }
+    .score strong { display:block; font-size:46px; line-height:.9; letter-spacing:-2px; text-shadow:0 3px 0 #26383a; }
+    .status { position:absolute; left:28px; bottom:26px; display:flex; align-items:flex-end; gap:12px; }
+    .threat { width:178px; }
+    .threat-label { display:flex; justify-content:space-between; font-size:9px; letter-spacing:2px; text-transform:uppercase; margin-bottom:6px; }
+    .bars { display:flex; gap:4px; height:12px; transform:skewX(-12deg); }
+    .bars i { flex:1; background:rgba(238,244,213,.23); border:1px solid rgba(238,244,213,.5); }
+    .bars i.on { background:var(--lime); border-color:var(--lime); box-shadow:0 0 10px rgba(217,255,67,.5); }
+    .bars i.danger { background:var(--orange); border-color:var(--orange); }
+    .charge { width:74px; height:74px; border:2px solid rgba(238,244,213,.7); border-radius:50%; display:grid; place-items:center; background:rgba(30,55,54,.18); backdrop-filter:blur(3px); }
+    .charge span { font-size:12px; letter-spacing:1px; text-align:center; }
+    .message { position:absolute; left:50%; top:18%; transform:translate(-50%, -50%) skewX(-5deg); text-align:center; text-transform:uppercase; opacity:0; transition:.25s; }
+    .message.show { opacity:1; }
+    .message strong { display:block; font-size:54px; line-height:.82; letter-spacing:-3px; text-shadow:0 4px 0 #26383a,0 0 20px rgba(255,255,255,.35); }
+    .message span { display:inline-block; margin-top:12px; color:#26383a; background:var(--lime); padding:5px 10px; font-size:10px; letter-spacing:3px; }
+    .start,.gameover { position:fixed; z-index:10; inset:0; display:grid; place-items:center; background:rgba(73,105,106,.18); backdrop-filter:blur(2px); pointer-events:auto; }
+    .panel { position:relative; width:min(520px,calc(100% - 40px)); text-align:center; text-transform:uppercase; }
+    .eyebrow { color:var(--lime); font-size:11px; letter-spacing:6px; margin-bottom:12px; }
+    .panel h1 { margin:0; font-size:clamp(72px,14vw,128px); line-height:.72; letter-spacing:-8px; text-shadow:0 7px 0 #2d4546; }
+    .panel h1 em { display:block; color:var(--lime); font-style:normal; font-size:.32em; letter-spacing:10px; margin:18px 0 25px; text-shadow:none; }
+    .panel p { max-width:390px; margin:0 auto 24px; font-family:system-ui,sans-serif; text-transform:none; line-height:1.5; font-size:13px; color:#eff5df; }
+    button { pointer-events:auto; border:0; background:var(--lime); color:#26383a; height:54px; min-width:210px; padding:0 28px; font:900 13px/1 Impact,system-ui,sans-serif; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transform:skewX(-8deg); box-shadow:8px 8px 0 #26383a; }
+    button:hover { background:#efffa1; transform:skewX(-8deg) translate(-2px,-2px); box-shadow:10px 10px 0 #26383a; }
+    .hidden { display:none !important; }
+    .keys { margin-top:22px; font-size:9px; letter-spacing:2px; opacity:.75; }
+    @media(max-width:700px){ .hud{padding:16px}.brand b{font-size:28px}.score strong{font-size:36px}.status{left:16px;bottom:16px}.threat{width:145px}.charge{width:58px;height:58px}.message strong{font-size:38px}.panel h1{letter-spacing:-5px}.keys{display:none} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas><div class="grain"></div>
+  <div class="hud">
+    <div class="top"><div class="brand"><b>TWISTER</b><span>Interceptor Unit</span></div><div class="score"><small>Distance</small><strong id="score">000m</strong></div></div>
+    <div class="message" id="message"><strong>Storm Mode</strong><span>Speed is yours</span></div>
+    <div class="status"><div class="threat"><div class="threat-label"><span>Rotation</span><span id="level">LF-1</span></div><div class="bars" id="bars"><i class="on"></i><i></i><i></i><i></i><i></i></div></div><div class="charge"><span id="charge">BOOST</span></div></div>
+  </div>
+  <div class="start" id="start"><div class="panel"><div class="eyebrow">Storm Chase Division 04</div><h1>TWISTER<em>Field Pursuit</em></h1><p>Thread the debris field. Dodge the storm. Survive the funnel and hold the line as long as you can.</p><button id="play">Enter the storm</button><div class="keys">WASD / ARROWS / TOUCH TO STEER</div></div></div>
+  <div class="gameover hidden" id="gameover"><div class="panel"><div class="eyebrow">Unit 04 Recovered</div><h1 style="font-size:clamp(60px,11vw,100px)">BLOWN<em>Storm survived</em></h1><p id="final">Distance 0m</p><button id="again">Run it again</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR,active=false,last=0,t=0,distance=0,stormPower=1,shake=0;
+const keys={},player={x:0,y:0,vx:0,r:19};
+let obstacles=[],particles=[],clouds=[],rain=[];
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);player.y=H*.68;}
+addEventListener('resize',resize);resize();
+addEventListener('keydown',e=>{keys[e.key.toLower]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.prevent;});
+addEventListener('keyup',e=>keys[e.key.toLower]=false);
+let pointer=false;
+canvas.addEventListener('pointerdown',e=>{pointer=true;steer(e)});canvas.addEventListener('pointermove',e=>{if(pointer)steer(e)});addEventListener('pointerup',()=>pointer=false);
+function steer(e){if(active)player.x+=(e.clientX-W/2)*.01;}
+function reset(){distance=0;stormPower=1;t=0;shake=0;obstacles=[];particles=[];rain=[];player.x=W/2;player.vx=0;for(let i=0;i<100;i++)rain.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*18});document.getElementById('gameover').classList.add('hidden');document.getElementById('start').classList.add('hidden');active=true;last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('play').onclick=reset;document.getElementById('again').onclick=reset;
+function spawn(){const edge=Math.random();obstacles.push({x:40+Math.random()*Math.max(80,W-80),y:-80,r:14+Math.random()*18,spin:Math.random()*6,type:Math.random()<.72?'debris':'hay'});}
+function loop(now){if(!active)return;let dt=Math.min((now-last)/1000,.033);last=now;t+=dt;distance+=dt*(52+stormPower*5);stormPower=1+Math.min(4,distance/900);
+let ax=0;if(keys.arrowleft||keys.a)ax-=1;if(keys.arrowright||keys.d)ax+=1;if(keys.arrowup||keys.w)ax-=0.15;if(keys.arrowdown||keys.s)ax+=0.15;
+player.vx+=(ax*760-drag=player.vx*5)*dt; // eslint-free hand throttle
+player.x+=player.vx*dt;player.x=Math.max(35,Math.min(W-35,player.x));
+if(Math.random()<.022*stormPower)spawn();obstacles.forEach(o=>{o.y+=dt*(190+stormPower*38);o.x+=Math.sin(t*2+o.spin)*dt*28;o.spin+=dt*4});obstacles=obstacles.filter(o=>o.y<H+100);
+for(const o of obstacles){let dx=o.x-player.x,dy=o.y-player.y;if(Math.hypot(dx,dy)<o.r+player.r*.72){end();return}}
+shake*=.88;document.getElementById('score').textContent=Math.floor(distance).toString().padStart(3,'0')+'m';
+const bars=document.querySelectorAll('#bars i');bars.forEach((b,i)=>b.className=i<Math.min(5,Math.ceil(stormPower))?'on':'' );document.getElementById('level').textContent='LF-'+Math.ceil(stormPower);
+draw();requestAnimationFrame(loop)}
+function end(){active=false;shake=18;draw();document.getElementById('final').textContent='Distance '+Math.floor(distance)+'m  ·  Rotation LF-'+Math.ceil(stormPower);setTimeout(()=>document.getElementById('gameover').classList.remove('hidden'),500)}
+function draw(){ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#86afb1');g.addColorStop(.55,'#c1d0b2');g.addColorStop(1,'#7d8c75');ctx.fillStyle=g;ctx.fillRect(-30,-30,W+60,H+60);
+// distant storm
+ctx.fillStyle='rgba(54,72,68,.17)';ctx.beginPath();ctx.ellipse(W*.73,H*.28,150,28,-.12,0,Math.PI*2);ctx.fill();
+// road/pursuit plane
+ctx.fillStyle='#7d8273';ctx.beginPath();ctx.moveTo(W*.38,H*.48);ctx.lineTo(W*.62,H*.48);ctx.lineTo(W*.86,H);ctx.lineTo(W*.14,H);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(221,221,184,.28)';ctx.lineWidth=2;for(let i=-5;i<6;i++){ctx.beginPath();ctx.moveTo(W/2+i*W*.018,H*.48);ctx.lineTo(W/2+i*W*.075,H);ctx.stroke()}ctx.strokeStyle='#b9c18f';ctx.setLineDash([20,28]);ctx.beginPath();ctx.moveTo(W/2,H*.48);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+// rain
+ctx.strokeStyle='rgba(226,238,221,.34)';ctx.lineWidth=1;for(const r of rain){r.y+=r.v;r.x-=r.v*.18;if(r.y>H){r.y=-20;r.x=Math.random()*W}ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x-r.v*.2,r.y+r.v*.8);ctx.stroke()}
+// funnel centered on horizon
+let cx=W*(.68+.06*Math.sin(t*.7)),cy=H*.43;ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=.92;for(let i=0;i<38;i++){let y=i*4.4,x=Math.sin(i*.36+t*2.2)*i*.55*(.25+i*.018);ctx.fillStyle=i<14?'rgba(62,77,69,.78)':'rgba(100,105,83,'+(.42-i*.004)+')';ctx.beginPath();ctx.ellipse(x,y,i*(.12+i*.002)+8,5,(i*.04),0,Math.PI*2);ctx.fill()}ctx.restore();
+// debris
+for(const o of obstacles){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.spin);ctx.fillStyle=o.type==='hay'?'#c0a94f':'#4b5148';ctx.strokeStyle='#1d2927';ctx.lineWidth=2;if(o.type==='hay'){ctx.fillRect(-o.r*.8,-o.r*.42,o.r*1.6,o.r*.84);ctx.strokeRect(-o.r*.8,-o.r*.42,o.r*1.6,o.r*.84)}else{ctx.beginPath();ctx.moveTo(-o.r,0);ctx.lineTo(-o.r*.2,-o.r*.7);ctx.lineTo(o.r*.7,-o.r*.25);ctx.lineTo(o.r*.45,o.r*.55);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore()}
+// player interceptor
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.vx*.0012);ctx.fillStyle='#e6ead2';ctx.strokeStyle='#26383a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(18,13);ctx.lineTo(7,8);ctx.lineTo(0,18);ctx.lineTo(-7,8);ctx.lineTo(-18,13);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#26383a';ctx.fillRect(-4,-10,8,13);ctx.fillStyle='#ff7438';ctx.fillRect(-13,14,5,10);ctx.fillRect(8,14,5,10);ctx.restore();ctx.restore();}
+</script>
+</body>
+</html>
