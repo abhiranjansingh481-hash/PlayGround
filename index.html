@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Bounce Brigade</title>
+  <style>
+    : :root{--ink:#17203a;--cream:#fff8e8;--pink:#ff6c9d;--yellow:#ffd45c;--blue:#62b9ff} 
+    *{box-sizing:border-box} html,body{width:100%;height:100%;margin:0;overflow:hidden} 
+    body{font-family:Inter,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;color:var(--ink);background:#f8f0d7;touch-action:none;user-select:none}
+    canvas{display:block;width:100%;height:100%;touch-action:none}
+    #hud{position:fixed;z-index:5;left:0;right:0;top:0;padding:18px clamp(14px,3vw,34px);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+    .brand{font-size:clamp(20px,3vw,32px);font-weight:1000;letter-spacing:-2px;line-height:.85;text-transform:uppercase;text-shadow:0 3px 0 rgba(255,255,255,.8)}
+    .brand small{display:block;font-size:10px;letter-spacing:3px;margin-top:8px}
+    .stats{display:flex;gap:8px}.pill{min-width:92px;padding:9px 12px 8px;border:3px solid var(--ink);border-radius:16px;background:rgba(255,248,232,.92);box-shadow:4px 4px 0 var(--ink);text-align:center}.pill b{display:block;font-size:22px;line-height:1}.pill span{font-size:9px;font-weight:900;letter-spacing:2px}
+    #start{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:24px;background:rgba(248,240,215,.68);backdrop-filter:blur(4px)}
+    #card{width:min(440px,92vw);text-align:center;border:4px solid var(--ink);border-radius:28px;background:var(--cream);box-shadow:10px 10px 0 var(--ink);padding:28px 24px 24px}
+    #logo{position:relative;width:150px;height:150px;margin:0 auto 18px;border:4px solid var(--ink);border-radius:50%;background:var(--yellow);box-shadow:7px 7px 0 var(--ink);display:grid;place-items:center;font-size:100px;font-weight:1000;line-height:1;transform:rotate(-7deg)}
+    #logo:after{content:"";position:absolute;width:46px;height:46px;right:-17px;top:-11px;border:4px solid var(--ink);border-radius:50%;background:var(--pink)}
+    h1{font-size:clamp(38px,10vw,64px);line-height:.82;margin:8px 0 14px;letter-spacing:-5px;text-transform:uppercase} h1 em{display:block;color:var(--pink);font-style:normal;-webkit-text-stroke:2px var(--ink)}
+    p{max-width:330px;margin:0 auto 20px;font-weight:800;font-size:14px;line-height:1.45}
+    button{border:4px solid var(--ink);border-radius:18px;background:var(--blue);color:var(--ink);font:1000 18px inherit;padding:13px 28px;box-shadow:6px 6px 0 var(--ink);cursor:pointer;text-transform:uppercase;letter-spacing:1px}button:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--ink)}
+    #controls{position:fixed;z-index:6;left:0;right:0;bottom:20px;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none}.dpad{display:flex;gap:8px}.key{width:62px;height:62px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:rgba(255,248,232,.9);box-shadow:4px 4px 0 var(--ink);font-size:24px;font-weight:1000;pointer-events:auto}
+    #dashKey{background:var(--pink)}
+    @media (max-height:600px){#logo{width:108px;height:108px;font-size:72px;margin-bottom:10px}#card{padding:16px}h1{font-size:44px;margin:5px}p{margin-bottom:12px}.key{width:54px;height:54px}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"><div class="brand">B!<small>BOUNCE BRIGADE</small></div><div class="stats"><div class="pill"><b id="score">0</b><span>SCORE</span></div><div class="pill"><b id="time">60</b><span>TIME</span></div></div></div>
+  <div id="start"><div id="card"><div id="logo">B</div><h1>Bounce <em>Brigade</em></h1><p id="message">Grab the stars. Dodge the red fangs. One minute — make it count.</p><button id="play">Start bouncing</button></div></div>
+  <div id="controls"><div class="dpad"><div class="key" id="left">←</div><div class="key" id="right">→</div></div><div class="key" id="dashKey">⚡</div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,playing=false,won=false,startTime=0,score=0,timeLeft=60,shake=0;
+const keys={},stars=[],foes=[],particles=[];
+const player={x:0,y:0,vx:0,vy:0,r:20,trail:[]};
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!playing){player.x=W/2;player.y=H*.58}}
+addEventListener('resize',resize);resize();
+const random=(a,b)=>a+Math.random()*(b-a);
+function spawnStar(){stars.push({x:random(35,W-35),y:random(105,H-75),r:random(16,23),spin:random(0,6),life:1})}
+function spawnFoe(){foes.push({x:random(30,W-30),y:random(100,H-70),r:random(18,27),vx:random(-3,3)||1.5,vy:random(-3,3)||-1.5,rot:random(0,6)})}
+function reset(){score=0;timeLeft=60;stars.length=0;foes.length=0;particles.length=0;player.x=W/2;player.y=H*.58;player.vx=0;player.vy=0;for(let i=0;i<7;i++)spawnStar();for(let i=0;i<5;i++)spawnFoe();startTime=performance.now();playing=true;document.getElementById('start').style.display='none'}
+document.getElementById('play').onclick=reset;
+function starShape(x,y,r,rot=0){ctx.beginPath();for(let i=0;i<10;i++){let a=rot-i*Math.PI/5-Math.PI/2,q=i%2?r*.42:r;let px=x+Math.cos(a)*q,py=y+Math.sin(a)*q;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}
+function burst(x,y,c,n=12){for(let i=0;i<n;i++){let a=random(0,Math.PI*2),s=random(2,7);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:random(3,7),c,life:1})}}
+function update(){if(!playing)return;let dt=Math.min(2,(performance.now()-startTime-timeLeft*1000)/1000);timeLeft=Math.max(0,60-(performance.now()-startTime)/1000);document.getElementById('time').textContent=Math.ceil(timeLeft);document.getElementById('score').textContent=score;
+  let ax=(keys.ArrowLeft||keys.KeyA||keys.touchLeft?-1:0)+(keys.ArrowRight||keys.KeyD||keys.touchRight?1:0),ay=(keys.ArrowUp||keys.KeyW||keys.touchUp?-1:0)+(keys.ArrowDown||keys.KeyS||keys.touchDown?1:0);
+  let speed=(keys.ShiftLeft||keys.Space||keys.touchDash)?1.55:.72;player.vx=(player.vx+ax*.85)*(.91);player.vy=(player.vy+ay*.85)*(.91);if(Math.abs(player.vx)<.1)player.vx*=.96;if(Math.abs(player.vy)<.1)player.vy*=.96;player.vx=Math.max(-10,Math.min(10,player.vx));player.vy=Math.max(-10,Math.min(10,player.vy));player.x+=player.vx*speed;player.y+=player.vy*speed;if(player.x<player.r||player.x>W-player.r){player.x=Math.max(player.r,Math.min(W-player.r,player.x));player.vx*=-.65}if(player.y<90||player.y>H-player.r){player.y=Math.max(90,Math.min(H-player.r,player.y));player.vy*=-.65}
+  player.trail.unshift({x:player.x,y:player.y,a:1});if(player.trail.length>12)player.trail.pop();player.trail.forEach(t=>t.a*=.9);
+  for(let i=stars.length-1;i>=0;i--){let s=stars[i];s.spin+=.04;if(Math.hypot(player.x-s.x,player.y-s.y)<player.r+s.r){burst(s.x,s.y,'#ffd45c',14);stars.splice(i,1);score+=10;spawnStar();if(score%50===0){foes.push({x:random(30,W-30),y:random(100,H-70),r:24,vx:random(-3.5,3.5)||2,vy:random(-3.5,3.5)||-2,rot:0})}}}
+  for(let f of foes){f.x+=f.vx;f.y+=f.vy;f.rot+=.025;if(f.x<f.r||f.x>W-f.r){f.vx*=-1;f.x=Math.max(f.r,Math.min(W-f.r,f.x))}if(f.y<90||f.y>H-f.r){f.vy*=-1;f.y=Math.max(90,Math.min(H-f.r,f.y))}if(Math.hypot(player.x-f.x,player.y-f.y)<player.r+f.r*.8){score=Math.max(0,score-5);burst(player.x,player.y,'#ff6c9d',16);shake=8;player.vx+=(player.x-f.x)*.3;player.vy+=(player.y-f.y)*.3;let j=foes.indexOf(f);foes.splice(j,1);spawnFoe()}}
+  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;p.life-=.025;if(p.life<=0)particles.splice(i,1)}
+  if(timeLeft<=0){playing=false;document.getElementById('message').textContent=`Great run — ${score} points! The brigade is ready for round two.`;document.querySelector('#card button').textContent='Play again';document.getElementById('start').style.display='grid'}
+}
+function draw(){ctx.clearRect(0,0,W,H);ctx.save();if(shake>0){ctx.translate(random(-shake,shake),random(-shake,shake));shake*=.8}if(shake<.5)shake=0;
+  ctx.fillStyle='#f8f0d7';ctx.fillRect(0,0,W,H);ctx.strokeStyle='rgba(23,32,58,.07)';ctx.lineWidth=2;for(let x=-50;x<W+50;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+180,H);ctx.stroke()}ctx.fillStyle='rgba(23,32,58,.06)';ctx.beginPath();ctx.arc(W*.82,H*.25,150,0,7);ctx.fill();
+  for(let s of stars){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.spin);starShape(0,0,s.r,s.spin);ctx.fillStyle='#ffd45c';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#17203a';ctx.stroke();ctx.restore();ctx.fillStyle='#17203a';ctx.beginPath();ctx.arc(s.x-s.r*.22,s.y-s.r*.14,2,0,7);ctx.fill();ctx.beginPath();ctx.arc(s.x+s.r*.22,s.y-s.r*.14,2,0,7);ctx.fill();ctx.beginPath();ctx.arc(s.x,s.y+s.r*.12,s.r*.18,0,Math.PI);ctx.stroke()}
+  for(let f of foes){ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.beginPath();for(let i=0;i<8;i++){let a=i*Math.PI/4,r=i%2?f.r*.7:f.r;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ff6c9d';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#17203a';ctx.stroke();ctx.restore();ctx.fillStyle='#17203a';ctx.beginPath();ctx.arc(f.x-f.r*.25,f.y-f.r*.08,3,0,7);ctx.fill();ctx.beginPath();ctx.arc(f.x+f.r*.25,f.y-f.r*.08,3,0,7);ctx.fill();ctx.strokeStyle='#17203a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(f.x,f.y+f.r*.14,f.r*.25,Math.PI*1.1,Math.PI*1.9);ctx.stroke()}
+  for(let p of particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}ctx.globalAlpha=1;
+  for(let i=player.trail.length-1;i>=0;i--){let t=player.trail[i],a=(player.trail.length-i)/player.trail.length*.18;ctx.globalAlpha=a;ctx.fillStyle='#62b9ff';ctx.beginPath();ctx.arc(t.x,t.y,player.r*(.35+i/player.trail.length*.65),0,7);ctx.fill()}ctx.globalAlpha=1;
+  ctx.save();ctx.translate(player.x,player.y);ctx.rotate(Math.max(-.25,Math.min(.25,player.vx*.035)));ctx.beginPath();ctx.arc(0,0,player.r,0,7);ctx.fillStyle='#62b9ff';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#17203a';ctx.stroke();ctx.fillStyle='#17203a';ctx.beginPath();ctx.arc(-7,-4,3,0,7);ctx.fill();ctx.beginPath();ctx.arc(7,-4,3,0,7);ctx.fill();ctx.strokeStyle='#17203a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,5,8,.1,Math.PI-.1);ctx.stroke();ctx.restore();ctx.restore();
+}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventEvent?.();});addEventListener('keyup',e=>keys[e.code]=false);
+function bind(id,name){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[name]=true});el.addEventListener('pointerup',()=>keys[name]=false);el.addEventListener('pointercancel',()=>keys[name]=false);el.addEventListener('pointerleave',()=>keys[name]=false)}bind('left','touchLeft');bind('right','touchRight');bind('dashKey','touchDash');
+let startPos=null;canvas.addEventListener('pointerdown',e=>{startPos={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointermove',e=>{if(!startPos)return;let dx=e.clientX-startPos.x,dy=e.clientY-startPos.y;if(Math.abs(dx)>12)keys.touchLeft=dx<0,keys.touchRight=dx>0;if(Math.abs(dy)>12)keys.touchUp=dy<0,keys.touchDown=dy>0});canvas.addEventListener('pointerup',()=>{startPos=null;keys.touchLeft=keys.touchRight=keys.touchUp=keys.touchDown=false});
+</script>
+</body>
+</html>
