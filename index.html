@@ -57,22 +57,23 @@
   <div class="gameover hidden" id="gameover"><div class="panel"><div class="eyebrow">Unit 04 Recovered</div><h1 style="font-size:clamp(60px,11vw,100px)">BLOWN<em>Storm survived</em></h1><p id="final">Distance 0m</p><button id="again">Run it again</button></div></div>
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-let W,H,DPR,active=false,last=0,t=0,distance=0,stormPower=1,shake=0;
+let W,H,DPR,active=false,last=0,t=0,distance=0,stormPower=1,shake=0,paused=false;
 const keys={},player={x:0,y:0,vx:0,r:19};
 let obstacles=[],particles=[],clouds=[],rain=[];
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);player.y=H*.68;}
 addEventListener('resize',resize);resize();
-addEventListener('keydown',e=>{keys[e.key.toLower]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.prevent;});
-addEventListener('keyup',e=>keys[e.key.toLower]=false);
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' ','w','a','s','d'].includes(key))e.preventDefault();if(key==='p'&&active){paused=!paused;if(!paused){last=performance.now();requestAnimationFrame(loop)}}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let pointer=false;
 canvas.addEventListener('pointerdown',e=>{pointer=true;steer(e)});canvas.addEventListener('pointermove',e=>{if(pointer)steer(e)});addEventListener('pointerup',()=>pointer=false);
 function steer(e){if(active)player.x+=(e.clientX-W/2)*.01;}
-function reset(){distance=0;stormPower=1;t=0;shake=0;obstacles=[];particles=[];rain=[];player.x=W/2;player.vx=0;for(let i=0;i<100;i++)rain.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*18});document.getElementById('gameover').classList.add('hidden');document.getElementById('start').classList.add('hidden');active=true;last=performance.now();requestAnimationFrame(loop)}
+function reset(){distance=0;stormPower=1;t=0;shake=0;paused=false;obstacles=[];particles=[];rain=[];player.x=W/2;player.vx=0;for(let i=0;i<100;i++)rain.push({x:Math.random()*W,y:Math.random()*H,v:12+Math.random()*18});document.getElementById('gameover').classList.add('hidden');document.getElementById('start').classList.add('hidden');active=true;last=performance.now();requestAnimationFrame(loop)}
 document.getElementById('play').onclick=reset;document.getElementById('again').onclick=reset;
 function spawn(){const edge=Math.random();obstacles.push({x:40+Math.random()*Math.max(80,W-80),y:-80,r:14+Math.random()*18,spin:Math.random()*6,type:Math.random()<.72?'debris':'hay'});}
 function loop(now){if(!active)return;let dt=Math.min((now-last)/1000,.033);last=now;t+=dt;distance+=dt*(52+stormPower*5);stormPower=1+Math.min(4,distance/900);
+if(paused)return;
 let ax=0;if(keys.arrowleft||keys.a)ax-=1;if(keys.arrowright||keys.d)ax+=1;if(keys.arrowup||keys.w)ax-=0.15;if(keys.arrowdown||keys.s)ax+=0.15;
-player.vx+=(ax*760-drag=player.vx*5)*dt; // eslint-free hand throttle
+player.vx+=(ax*760-player.vx*5)*dt;
 player.x+=player.vx*dt;player.x=Math.max(35,Math.min(W-35,player.x));
 if(Math.random()<.022*stormPower)spawn();obstacles.forEach(o=>{o.y+=dt*(190+stormPower*38);o.x+=Math.sin(t*2+o.spin)*dt*28;o.spin+=dt*4});obstacles=obstacles.filter(o=>o.y<H+100);
 for(const o of obstacles){let dx=o.x-player.x,dy=o.y-player.y;if(Math.hypot(dx,dy)<o.r+player.r*.72){end();return}}
